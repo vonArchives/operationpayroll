@@ -57,6 +57,8 @@ export function shapePeriod(period) {
     commission_remarks: remarks.commission_remarks || "",
     holiday_remarks: remarks.holiday_remarks || "",
     snwh_remarks: remarks.snwh_remarks || "",
+    earnings_remarks: remarks.earnings_remarks || "",
+    deductions_remarks: remarks.deductions_remarks || "",
     
     cash_advance: deductions.cash_advance,
     sss: deductions.sss,

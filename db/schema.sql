@@ -73,7 +73,9 @@ CREATE TABLE IF NOT EXISTS payroll_remarks (
   pr_period_id       INTEGER PRIMARY KEY REFERENCES payroll_period(pr_period_id) ON DELETE CASCADE,
   holiday_remarks    TEXT DEFAULT '',
   snwh_remarks       TEXT DEFAULT '',
-  commission_remarks TEXT DEFAULT ''
+  commission_remarks TEXT DEFAULT '',
+  earnings_remarks   TEXT DEFAULT '',
+  deductions_remarks TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS audit_log (
