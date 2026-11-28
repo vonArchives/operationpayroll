@@ -204,7 +204,9 @@ export function PayrollProvider({ children }) {
             payroll_remarks (
               holiday_remarks,
               snwh_remarks,
-              commission_remarks
+              commission_remarks,
+              earnings_remarks,
+              deductions_remarks
             ),
             employee!payroll_period_emp_id_fkey (
               emp_id,

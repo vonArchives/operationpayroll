@@ -49,6 +49,8 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
         const holiday_remarks = updatedFields.holiday_remarks ?? "";
         const snwh_remarks = updatedFields.snwh_remarks ?? "";
         const commission_remarks = updatedFields.commission_remarks ?? "";
+        const earnings_remarks = updatedFields.earnings_remarks ?? "";
+        const deductions_remarks = updatedFields.deductions_remarks ?? "";
 
         Object.entries(updatedFields).forEach(([key, val]) => {
           if (basicpayMap[key]) basicpayFields[basicpayMap[key]] = val;
@@ -126,7 +128,9 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
               pr_period_id,
               holiday_remarks,
               snwh_remarks,
-              commission_remarks
+              commission_remarks,
+              earnings_remarks,
+              deductions_remarks
             }, { onConflict: "pr_period_id" })
         );
 
@@ -462,7 +466,8 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
         return {
           pr_period_id: p.pr_period_id, 
           monthly_pay: mPay,
-          daily_pay: mPay > 0 ? (mPay / 26) : 0, // <-- 26 Days Fix!
+          // Keep a manually edited daily rate; fall back to the 26-day rate
+          daily_pay: Number(prevPay.daily_pay) > 0 ? Number(prevPay.daily_pay) : (mPay > 0 ? (mPay / 26) : 0),
           work_days: wDays,
         };
       });
@@ -474,7 +479,7 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
       }));
 
       const remarksRows = insertedPeriods.map((p) => ({
-        pr_period_id: p.pr_period_id, holiday_remarks: "", snwh_remarks: "", commission_remarks: "",
+        pr_period_id: p.pr_period_id, holiday_remarks: "", snwh_remarks: "", commission_remarks: "", earnings_remarks: "", deductions_remarks: "",
       }));
 
       // Sort to guarantee Period 1 is processed before Period 2
@@ -613,8 +618,9 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
 
       return {
         pr_period_id: p.pr_period_id, 
-        monthly_pay: mPay, 
-        daily_pay: mPay > 0 ? (mPay / 26) : 0,
+        monthly_pay: mPay,
+        // Keep a manually edited daily rate; fall back to the 26-day rate
+        daily_pay: Number(prevBasicPay.daily_pay) > 0 ? Number(prevBasicPay.daily_pay) : (mPay > 0 ? (mPay / 26) : 0),
         work_days: wDays,
       }
     });
@@ -626,7 +632,7 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
     }));
 
     const remarksRows = insertedPeriods.map((p) => ({
-      pr_period_id: p.pr_period_id, holiday_remarks: "", snwh_remarks: "", commission_remarks: "",
+      pr_period_id: p.pr_period_id, holiday_remarks: "", snwh_remarks: "", commission_remarks: "", earnings_remarks: "", deductions_remarks: "",
     }));
 
     // Sort to guarantee Period 1 is processed before Period 2
