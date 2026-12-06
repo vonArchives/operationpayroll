@@ -29,10 +29,10 @@ function AdvanceRow({ record, onEdit, onPayment, onComplete, onDelete }) {
   const isCompleted = record.status === "completed";
 
   return (
-    <div className="rounded-lg border bg-background p-3">
+    <div className="rounded-lg border bg-background p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">
+          <p className="text-base font-semibold text-foreground">
             {formatCurrency(record.total_amount)}
             <span className="ml-1.5 text-xs font-normal text-muted-foreground">
               · {formatCurrency(record.per_period_deduction)}/payday
@@ -107,9 +107,9 @@ function AdvanceRow({ record, onEdit, onPayment, onComplete, onDelete }) {
 
 function Metric({ label, value, className }) {
   return (
-    <div className="rounded-lg bg-muted p-3">
+    <div className="rounded-lg bg-muted p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={`text-lg font-bold ${className || "text-foreground"}`}>{value}</p>
+      <p className={`mt-1 text-xl font-bold ${className || "text-foreground"}`}>{value}</p>
     </div>
   );
 }
@@ -134,10 +134,10 @@ export default function CashAdvanceDetailsModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] w-[95vw] max-w-5xl gap-6 overflow-y-auto p-6 sm:p-8">
         <DialogHeader>
           <div className="flex items-center gap-3 pr-6">
-            <DialogTitle>{employee_name}</DialogTitle>
+            <DialogTitle className="text-2xl">{employee_name}</DialogTitle>
             <Badge variant={s.activeCount > 0 ? "default" : "success"}>
               {s.activeCount > 0 ? `${s.activeCount} active` : "Completed"}
             </Badge>
@@ -145,8 +145,10 @@ export default function CashAdvanceDetailsModal({
           <DialogDescription>{position}</DialogDescription>
         </DialogHeader>
 
-        {/* Combined metrics */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid gap-6 lg:grid-cols-[340px_1fr] lg:gap-8">
+        {/* Left: combined summary */}
+        <div className="space-y-5">
+        <div className="grid grid-cols-2 gap-3">
           <Metric label="Total Loan" value={formatCurrency(s.total)} />
           <Metric label="Per Period" value={formatCurrency(s.perPeriod)} />
           <Metric label="Paid So Far" value={formatCurrency(s.paid)} className="text-green-600" />
@@ -174,9 +176,10 @@ export default function CashAdvanceDetailsModal({
             <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${s.progress}%` }} />
           </div>
         </div>
+        </div>
 
-        {/* Individual advances */}
-        <div className="space-y-2">
+        {/* Right: individual advances */}
+        <div className="space-y-3">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {records.length === 1 ? "1 advance" : `${records.length} advances`}
           </p>
@@ -190,6 +193,7 @@ export default function CashAdvanceDetailsModal({
               onDelete={onDelete}
             />
           ))}
+        </div>
         </div>
       </DialogContent>
     </Dialog>
