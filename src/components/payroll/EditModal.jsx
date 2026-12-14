@@ -30,7 +30,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 const schema = z.object({
   monthly_pay: z.coerce.number().min(0, "Cannot be negative"),
   daily_pay: z.coerce.number().min(0, "Cannot be negative"),
-  work_days: z.coerce.number().int().min(0, "Cannot be negative").max(31, "Max 31 days"),
+  work_days: z.coerce.number().min(0, "Cannot be negative").max(31, "Max 31 days"),
   holiday_days: z.coerce.number().min(0),
   holiday_pay: z.coerce.number().min(0),
   snwh_days: z.coerce.number().min(0),
@@ -42,6 +42,8 @@ const schema = z.object({
   commission_remarks: z.string().optional(),
   holiday_remarks: z.string().optional(),
   snwh_remarks: z.string().optional(),
+  earnings_remarks: z.string().optional(),
+  deductions_remarks: z.string().optional(),
   allowance: z.coerce.number().min(0),
   bonuses: z.coerce.number().min(0),
   thirteenth_month_pay: z.coerce.number().min(0),
@@ -104,27 +106,20 @@ export default function EditModal({ employee, open, onClose }) {
     }
 
     const mPay = Number(watched.monthly_pay) || 0;
-    const wDays = Number(watched.work_days) || 0;
-    let currentDailyPay = Number(watched.daily_pay) || 0;
+    let currentDailyPay = Number(getValues("daily_pay")) || 0;
 
-    // --- NEW: Auto-compute PhilHealth ONLY when Monthly Pay changes ---
+    // Auto-compute PhilHealth and Daily Rate ONLY when Monthly Pay changes,
+    // so a manually edited Daily Rate is not overwritten.
     if (prevMPayRef.current !== mPay) {
       const autoPhilHealth = mPay > 0 ? Number((((mPay / 2) * 0.05) / 2).toFixed(2)) : 0;
       setValue("philhealth", autoPhilHealth, { shouldValidate: true });
-      prevMPayRef.current = mPay; // Save the new salary state
-    }
-    // ------------------------------------------------------------------
 
-    // 1. Auto-compute Daily Pay based on Monthly Pay (Fixed 26 Days)
-    if (mPay > 0) {
-      const calculatedDaily = Number((mPay / 26).toFixed(2));
-      if (calculatedDaily !== currentDailyPay) {
-        setValue("daily_pay", calculatedDaily, { shouldValidate: true });
-        currentDailyPay = calculatedDaily; // Update local variable for next steps
-      }
-    } else if (mPay === 0 && currentDailyPay !== 0) {
-      setValue("daily_pay", 0, { shouldValidate: true });
-      currentDailyPay = 0;
+      // Daily Rate defaults to Monthly Pay / 26 (fixed 26 days)
+      const calculatedDaily = mPay > 0 ? Number((mPay / 26).toFixed(2)) : 0;
+      setValue("daily_pay", calculatedDaily, { shouldValidate: true });
+      currentDailyPay = calculatedDaily;
+
+      prevMPayRef.current = mPay; // Save the new salary state
     }
 
     // 2. Auto-compute default holiday/SNWH RATES when days are added
@@ -143,10 +138,8 @@ export default function EditModal({ employee, open, onClose }) {
     }
     
   }, [
-    watched.monthly_pay, 
-    watched.work_days, 
-    watched.daily_pay, 
-    watched.holiday_days, 
+    watched.monthly_pay,
+    watched.holiday_days,
     watched.snwh_days, 
     setValue, 
     getValues
@@ -231,6 +224,7 @@ export default function EditModal({ employee, open, onClose }) {
                         <Input
                           id="work_days"
                           type="number"
+                          step="0.5"
                           {...register("work_days")}
                           className={cn(errors.work_days && "border-danger")}
                         />
@@ -242,19 +236,24 @@ export default function EditModal({ employee, open, onClose }) {
                       )}
                     </div>
 
-                    {/* Daily Rate is now strictly Read-Only and Auto-Calculated */}
+                    {/* Daily Rate defaults to Monthly Pay / 26 but can be edited */}
                     {perms.canViewDailyRate && (
                       <div className="space-y-2">
-                        <Label htmlFor="daily_pay" className="text-muted-foreground">Daily Rate (Auto)</Label>
-                        <Input
-                          id="daily_pay"
-                          type="number"
-                          step="0.01"
-                          {...register("daily_pay")}
-                          readOnly
-                          tabIndex={-1}
-                          className="bg-muted cursor-not-allowed focus-visible:ring-0"
-                        />
+                        <Label htmlFor="daily_pay">Daily Rate</Label>
+                        {perms.canEditField("daily_pay") ? (
+                          <Input
+                            id="daily_pay"
+                            type="number"
+                            step="0.01"
+                            {...register("daily_pay")}
+                            className={cn(errors.daily_pay && "border-danger")}
+                          />
+                        ) : (
+                          <ReadOnlyInput id="daily_pay" value={employee?.[payrollKey]?.daily_pay} />
+                        )}
+                        {errors.daily_pay && (
+                          <p className="text-xs text-danger">{errors.daily_pay.message}</p>
+                        )}
                       </div>
                     )}
 
@@ -302,6 +301,7 @@ export default function EditModal({ employee, open, onClose }) {
                       {renderField("bonuses", "Bonuses", "number")}
                       {renderField("thirteenth_month_pay", "13th Month", "number")}
                     </div>
+                    {renderField("earnings_remarks", "Earnings Remarks", "text", true)}
                   </div>
                 </div>
 
@@ -339,6 +339,7 @@ export default function EditModal({ employee, open, onClose }) {
                         )}
                       </div>
                     ))}
+                    {renderField("deductions_remarks", "Deductions Remarks", "text", true)}
                   </div>
                 </div>
               </div>
@@ -439,6 +440,7 @@ export default function EditModal({ employee, open, onClose }) {
                         <Input
                           id="work_days"
                           type="number"
+                          step="0.5"
                           {...register("work_days")}
                           className={cn(errors.work_days && "border-danger")}
                         />
@@ -450,19 +452,24 @@ export default function EditModal({ employee, open, onClose }) {
                       )}
                     </div>
 
-                    {/* Daily Rate is now strictly Read-Only and Auto-Calculated */}
+                    {/* Daily Rate defaults to Monthly Pay / 26 but can be edited */}
                     {perms.canViewDailyRate && (
                       <div className="space-y-2">
-                        <Label htmlFor="daily_pay" className="text-muted-foreground">Daily Rate (Auto)</Label>
-                        <Input
-                          id="daily_pay"
-                          type="number"
-                          step="0.01"
-                          {...register("daily_pay")}
-                          readOnly
-                          tabIndex={-1}
-                          className="bg-muted cursor-not-allowed focus-visible:ring-0"
-                        />
+                        <Label htmlFor="daily_pay">Daily Rate</Label>
+                        {perms.canEditField("daily_pay") ? (
+                          <Input
+                            id="daily_pay"
+                            type="number"
+                            step="0.01"
+                            {...register("daily_pay")}
+                            className={cn(errors.daily_pay && "border-danger")}
+                          />
+                        ) : (
+                          <ReadOnlyInput id="daily_pay" value={employee?.[payrollKey]?.daily_pay} />
+                        )}
+                        {errors.daily_pay && (
+                          <p className="text-xs text-danger">{errors.daily_pay.message}</p>
+                        )}
                       </div>
                     )}
 
@@ -510,6 +517,7 @@ export default function EditModal({ employee, open, onClose }) {
                       {renderField("bonuses", "Bonuses", "number")}
                       {renderField("thirteenth_month_pay", "13th Month", "number")}
                     </div>
+                    {renderField("earnings_remarks", "Earnings Remarks", "text", true)}
                   </div>
                 </div>
 
@@ -547,6 +555,7 @@ export default function EditModal({ employee, open, onClose }) {
                         )}
                       </div>
                     ))}
+                    {renderField("deductions_remarks", "Deductions Remarks", "text", true)}
                   </div>
                 </div>
               </div>

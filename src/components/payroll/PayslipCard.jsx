@@ -102,6 +102,7 @@ export default function PayslipCard({ employee, period, payrollDate, payrollData
         }
         return `<div class="row"><span>${label}</span><span>${valueStr}</span></div>`;
       }).join("")}
+      ${payroll.earnings_remarks ? `<div class="row" style="padding-left:12px;font-size:11px;color:#94a3b8;"><span>${payroll.earnings_remarks}</span></div>` : ""}
       <div class="row total"><span>Total Earnings</span><span>${formatCurrency(computed.total_earnings)}</span></div>
     </div>
     <div class="section">
@@ -111,6 +112,7 @@ export default function PayslipCard({ employee, period, payrollDate, payrollData
         if (!val || Number(val) === 0) return "";
         return `<div class="row deduction"><span>${label}</span><span>-${formatCurrency(val)}</span></div>`;
       }).join("")}
+      ${payroll.deductions_remarks ? `<div class="row" style="padding-left:12px;font-size:11px;color:#94a3b8;"><span>${payroll.deductions_remarks}</span></div>` : ""}
       <div class="row total deduction"><span>Total Deductions</span><span>-${formatCurrency(computed.total_deductions)}</span></div>
     </div>
     <div class="net-pay">
@@ -230,6 +232,9 @@ export default function PayslipCard({ employee, period, payrollDate, payrollData
             </div>
           );
         })}
+        {payroll.earnings_remarks && (
+          <div className="pl-3 text-xs text-muted-foreground">{payroll.earnings_remarks}</div>
+        )}
         <div className="flex justify-between text-sm font-semibold">
           <span className="text-text-primary">Total Earnings</span>
           <span className="text-text-primary">{formatCurrency(computed.total_earnings)}</span>
@@ -251,6 +256,9 @@ export default function PayslipCard({ employee, period, payrollDate, payrollData
             </div>
           );
         })}
+        {payroll.deductions_remarks && (
+          <div className="pl-3 text-xs text-muted-foreground">{payroll.deductions_remarks}</div>
+        )}
         <div className="flex justify-between text-sm font-semibold">
           <span className="text-danger">Total Deductions</span>
           <span className="text-danger">-{formatCurrency(computed.total_deductions)}</span>

@@ -39,7 +39,7 @@ function Start-Db {
 
 function Initialize-Database {
   Invoke-Pg "psql.exe" @("-q", "-d", "postgres", "-c", "DROP DATABASE IF EXISTS $Db WITH (FORCE);", "-c", "CREATE DATABASE $Db;")
-  foreach ($f in @("db\schema.sql", "migrations\create_cash_advances.sql", "migrations\add_remarks_columns.sql", "db\local-patches.sql", "db\seed.sql", "db\local-auth.sql")) {
+  foreach ($f in @("db\schema.sql", "migrations\create_cash_advances.sql", "migrations\add_remarks_columns.sql", "migrations\add_section_remarks.sql","db\local-patches.sql", "db\seed.sql", "db\local-auth.sql")) {
     Write-Host "  applying $f"
     Invoke-Pg "psql.exe" @("-q", "-v", "ON_ERROR_STOP=1", "-d", $Db, "-f", (Join-Path $Root $f))
   }

@@ -90,6 +90,7 @@ export async function generateAndSendPayslip(emp, payroll, computed, periodLabel
             }
             return `<div class="row"><span>${label}</span><span>${valueStr}</span></div>`;
           }).join("")}
+          ${payroll.earnings_remarks ? `<div class="row" style="padding-left:12px;font-size:11px;color:#94a3b8;"><span>${payroll.earnings_remarks}</span></div>` : ""}
           <div class="row total"><span>Total Earnings</span><span>${formatCurrency(computed.total_earnings)}</span></div>
         </div>
         <div class="section">
@@ -99,6 +100,7 @@ export async function generateAndSendPayslip(emp, payroll, computed, periodLabel
             if (!val || Number(val) === 0) return "";
             return `<div class="row deduction"><span>${label}</span><span>-${formatCurrency(val)}</span></div>`;
           }).join("")}
+          ${payroll.deductions_remarks ? `<div class="row" style="padding-left:12px;font-size:11px;color:#94a3b8;"><span>${payroll.deductions_remarks}</span></div>` : ""}
           <div class="row total deduction"><span>Total Deductions</span><span>-${formatCurrency(computed.total_deductions)}</span></div>
         </div>
         <div class="net-pay">
