@@ -243,14 +243,11 @@ export default function PayrollRun() {
       t.daily_pay += p.daily_pay || 0;
       t.work_days += p.work_days || 0;
       t.total_basic_pay += c.total_basic_pay || 0;
-      t.holiday_days += p.holiday_days || 0;
-      t.holiday_pay += (toNum(p.holiday_days) * toNum(p.holiday_pay)); 
-      t.snwh_days += p.snwh_days || 0;
-      t.snwh_pay += (toNum(p.snwh_days) * toNum(p.snwh_pay));
-      t.holiday_days += p.holiday_days || 0;
-      t.holiday_pay += p.holiday_pay || 0;
-      t.snwh_days += p.snwh_days || 0;
-      t.snwh_pay += p.snwh_pay || 0;
+      // Added once each, matching the values shown in the rows above
+      t.holiday_days += toNum(p.holiday_days);
+      t.holiday_pay += toNum(p.holiday_pay);
+      t.snwh_days += toNum(p.snwh_days);
+      t.snwh_pay += toNum(p.snwh_pay);
       t.wellness_allowance += p.wellness_allowance || 0;
       t.communication_allowance += p.communication_allowance || 0;
       t.birthday_allowance += p.birthday_allowance || 0;

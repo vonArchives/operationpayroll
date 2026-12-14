@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { computePayroll } from "@/lib/payrollUtils";
+import { groupLoansByEmployee, deductForPeriod, allocatePayment } from "@/lib/cashAdvanceUtils";
 import { toast } from "sonner";
 
 export function usePayrollMutations(dispatch, employees, setMutationLoading, refreshPayrollData) {
@@ -311,6 +312,17 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
           .map((e) => e[`pr_period_id_${period}`])
           .filter(Boolean);
 
+        // Cash advance deductions to record once this period is sent.
+        // Skip anyone already sent so a deduction is never applied twice.
+        const caPayments = employees
+          .filter((e) => e[`pr_period_id_${period}`] && e[`status_${period}`] !== "Sent")
+          .map((e) => ({
+            emp_id: e.id,
+            amount: Number(e[`payroll_${period}`]?.cash_advance) || 0,
+            date_to: e[`payroll_${period}`]?.date_to,
+          }))
+          .filter((p) => p.amount > 0);
+
         const { error } = await supabase
           .from("payroll_period")
           .update({ status: "Sent" })
@@ -319,6 +331,32 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
         if (error) {
           toast.error("Failed to send payroll: " + error.message);
           return false;
+        }
+
+        // Apply each employee's cash advance deduction to their active
+        // advances (oldest first) so the balances on the Cash Advance page drop.
+        if (caPayments.length > 0) {
+          const { data: openLoans, error: loanError } = await supabase
+            .from("cash_advances")
+            .select("id, emp_id, total_amount, present_paid, per_period_deduction, start_date, created_at")
+            .in("emp_id", caPayments.map((p) => p.emp_id))
+            .eq("status", "active")
+            .eq("is_deleted", false)
+            .order("created_at", { ascending: true });
+
+          const loansByEmp = groupLoansByEmployee(openLoans || []);
+          const loanUpdates = caPayments.flatMap((p) => allocatePayment(loansByEmp[p.emp_id], p.amount, p.date_to));
+          const results = loanError
+            ? [{ error: loanError }]
+            : await Promise.all(
+                loanUpdates.map(({ id, ...fields }) =>
+                  supabase.from("cash_advances").update(fields).eq("id", id)
+                )
+              );
+          const failed = results.find((r) => r.error);
+          if (failed) {
+            toast.error("Payroll sent, but cash advance balances were not fully updated: " + failed.error.message);
+          }
         }
 
         const auditEntries = employees
@@ -389,24 +427,16 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
       // Fetch all active cash advances ---
       const { data: activeLoans, error: loanError } = await supabase
         .from("cash_advances")
-        .select("id, emp_id, total_amount, present_paid, per_period_deduction, start_date")
+        .select("id, emp_id, total_amount, present_paid, per_period_deduction, start_date, created_at")
         .eq("status", "active")
+        .eq("is_deleted", false)
         .lte("start_date", period2To) // Only fetch loans that started before the end of this month
         .order("created_at", { ascending: true });
 
       if (loanError) return { success: false, error: loanError.message };
 
-      // Create a memory map of loans and their running balances
-      const loanMap = {};
-      activeLoans?.forEach(loan => {
-        // Only grab their oldest active loan if they have multiple
-        if (!loanMap[loan.emp_id]) {
-          loanMap[loan.emp_id] = {
-            ...loan,
-            remaining: Number(loan.total_amount) - Number(loan.present_paid)
-          };
-        }
-      });
+      // All of each employee's active loans, oldest first, with running balances
+      const loanMap = groupLoansByEmployee(activeLoans || []);
 
       // --- NEW: Fetch previous basic pay for all employees ---
       // We order by date_to descending so the first record we see for an employee is their most recent!
@@ -482,15 +512,8 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
 
       // --- UPDATED: Calculate Deductions (Cash Advance + PhilHealth) ---
       const deductionsRows = insertedPeriods.map((p) => {
-        let autoDeduct = 0;
-        const loan = loanMap[p.emp_id];
-        
-        if (loan && loan.remaining > 0) {
-          if (loan.start_date <= p.date_to) {
-              autoDeduct = Math.min(Number(loan.per_period_deduction), loan.remaining);
-              loan.remaining -= autoDeduct; 
-          }
-        }
+        // Sum of every active loan's per-period deduction
+        const autoDeduct = deductForPeriod(loanMap[p.emp_id], p.date_to);
         // Fetch the carried-over monthly pay for this employee
         const prevPay = prevBasicPayMap[p.emp_id] || { monthly_pay: 0 };
         const monthlyPayNum = Number(prevPay.monthly_pay) || 0;
@@ -549,23 +572,17 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
       return { success: true, skipped: true };
     }
 
-    // --- NEW: Fetch their specific active loan ---
+    // Fetch all of their active loans, oldest first
     const { data: activeLoans } = await supabase
       .from("cash_advances")
-      .select("total_amount, present_paid, per_period_deduction, start_date")
+      .select("id, emp_id, total_amount, present_paid, per_period_deduction, start_date, created_at")
       .eq("emp_id", empId)
       .eq("status", "active")
+      .eq("is_deleted", false)
       .lte("start_date", period2To)
-      .order("created_at", { ascending: true })
-      .limit(1);
+      .order("created_at", { ascending: true });
 
-    let loan = null;
-    if (activeLoans && activeLoans.length > 0) {
-       loan = {
-         ...activeLoans[0],
-         remaining: Number(activeLoans[0].total_amount) - Number(activeLoans[0].present_paid)
-       };
-    }
+    const loans = groupLoansByEmployee(activeLoans || [])[empId] || [];
 
     // --- NEW: Fetch previous basic pay for this specific employee ---
     const { data: prevPeriods } = await supabase
@@ -634,14 +651,8 @@ export function usePayrollMutations(dispatch, employees, setMutationLoading, ref
 
     // --- UPDATED: Calculate Deductions (Cash Advance + PhilHealth) ---
     const deductionsRows = insertedPeriods.map((p) => {
-      let autoDeduct = 0;
-      
-      if (loan && loan.remaining > 0) {
-        if (loan.start_date <= p.date_to) {
-            autoDeduct = Math.min(Number(loan.per_period_deduction), loan.remaining);
-            loan.remaining -= autoDeduct; 
-        }
-      }
+      // Sum of every active loan's per-period deduction
+      const autoDeduct = deductForPeriod(loans, p.date_to);
 
       const monthlyPayNum = Number(prevBasicPay.monthly_pay) || 0;
 

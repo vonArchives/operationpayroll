@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "sonner";
+import { syncCashAdvanceDeductions } from "@/lib/cashAdvanceSync";
+import { usePayroll } from "@/hooks/usePayroll";
 
 export function useCashAdvances() {
+  const { refreshPayrollData } = usePayroll();
   const [records, setRecords] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -66,6 +69,23 @@ export function useCashAdvances() {
     fetchEmployees();
   }, [fetchRecords, fetchEmployees]);
 
+  // After any change to an employee's advances, bring the cash advance
+  // deduction on their Pending payroll periods in line and reload payroll.
+  const syncPayroll = useCallback(
+    async (empId) => {
+      if (!empId) return;
+      const { updated, error } = await syncCashAdvanceDeductions(empId);
+      if (error) {
+        toast.error("Saved, but payroll deductions were not updated: " + error);
+        return;
+      }
+      if (updated > 0) refreshPayrollData?.();
+    },
+    [refreshPayrollData]
+  );
+
+  const empIdOf = useCallback((id) => records.find((r) => r.id === id)?.emp_id, [records]);
+
   const createRecord = useCallback(
     async (values) => {
       setMutationLoading(true);
@@ -82,7 +102,7 @@ export function useCashAdvances() {
 
         if (error) throw error;
         toast.success("Cash advance created");
-        await fetchRecords();
+        await Promise.all([fetchRecords(), syncPayroll(Number(values.emp_id))]);
         return true;
       } catch (err) {
         toast.error("Failed to create: " + err.message);
@@ -91,7 +111,7 @@ export function useCashAdvances() {
         setMutationLoading(false);
       }
     },
-    [fetchRecords]
+    [fetchRecords, syncPayroll]
   );
 
   const updateRecord = useCallback(
@@ -112,7 +132,7 @@ export function useCashAdvances() {
 
         if (error) throw error;
         toast.success("Cash advance updated");
-        await fetchRecords();
+        await Promise.all([fetchRecords(), syncPayroll(empIdOf(id))]);
         return true;
       } catch (err) {
         toast.error("Failed to update: " + err.message);
@@ -121,7 +141,7 @@ export function useCashAdvances() {
         setMutationLoading(false);
       }
     },
-    [fetchRecords]
+    [fetchRecords, syncPayroll, empIdOf]
   );
 
   const recordPayment = useCallback(
@@ -144,7 +164,7 @@ export function useCashAdvances() {
 
         if (error) throw error;
         toast.success("Payment recorded");
-        await fetchRecords();
+        await Promise.all([fetchRecords(), syncPayroll(record.emp_id)]);
         return true;
       } catch (err) {
         toast.error("Failed to record payment: " + err.message);
@@ -153,7 +173,7 @@ export function useCashAdvances() {
         setMutationLoading(false);
       }
     },
-    [records, fetchRecords]
+    [records, fetchRecords, syncPayroll]
   );
 
   const deleteRecord = useCallback(
@@ -168,7 +188,7 @@ export function useCashAdvances() {
 
         if (error) throw error;
         toast.success("Cash advance deleted");
-        await fetchRecords();
+        await Promise.all([fetchRecords(), syncPayroll(empIdOf(id))]);
         return true;
       } catch (err) {
         toast.error("Failed to delete: " + err.message);
@@ -177,7 +197,7 @@ export function useCashAdvances() {
         setMutationLoading(false);
       }
     },
-    [fetchRecords]
+    [fetchRecords, syncPayroll, empIdOf]
   );
 
   return {
